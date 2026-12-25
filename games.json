@@ -1,0 +1,25 @@
+[
+  {
+    "id": "nights-saturn",
+    "priority": 1,
+    "name": "ナイツ into Dreams...",
+    "genre": "アクション",
+    "platform": "セガサターン",
+    "media": "CD-ROM 1枚",
+    "developer": "ソニックチーム",
+    "publisher": "セガ・エンタープライゼス",
+    "releaseDate": "1996-07-05",
+    "price": "5,800円（通常版）",
+    "players": "1人",
+    "status": "未配信",
+    "streamDate": "",
+    "playTime": "",
+    "notes": "サンプルデータです。必要に応じて変更してください。",
+    "images": [
+      "images/nights-front.jpg",
+      "images/nights-back.jpg"
+    ],
+    "rating": "未評価",
+    "impression": ""
+  }
+]
