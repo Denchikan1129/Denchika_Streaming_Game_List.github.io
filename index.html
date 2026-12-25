@@ -1,7 +1,822 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>配信用ゲームリスト</title><style>
-:root{font-family:system-ui,'Meiryo',sans-serif;color:#243246;background:#f7f8fa}*{box-sizing:border-box}body{margin:0}header{background:white;border-bottom:1px solid #dbe1e8;padding:22px max(16px,calc((100% - 1120px)/2))}h1{margin:0;font-size:1.6rem}header p{margin:7px 0 0;color:#657489}main{max-width:1120px;margin:20px auto;padding:0 16px}.tools{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}input,select{font:inherit;padding:10px;border:1px solid #bcc6d1;border-radius:6px;background:white}input{flex:1;min-width:180px}.count{color:#607184;margin:10px 0}.entry{border:1px solid #d1d8e0;background:white;border-radius:7px;margin:0 0 10px;overflow:hidden}.head{display:grid;grid-template-columns:75px minmax(0,1fr) minmax(95px,180px) 95px 22px;align-items:center;gap:10px;width:100%;padding:13px 15px;border:0;text-align:left;color:#253448;cursor:pointer;font:inherit}.head:focus-visible{outline:3px solid #3268c5;outline-offset:-3px}.head .name{font-weight:700;overflow-wrap:anywhere}.head .rank{font-weight:700}.head .status{font-size:.88rem}.head .arrow{font-size:1.1rem}.entry[data-tone="done"] .head{background:#fffde9}.entry[data-tone="first"] .head{background:#fbe0e0}.entry[data-tone="second"] .head{background:#e3f5e3}.entry[data-tone="other"] .head{background:#eff1f3}.body{padding:18px;border-top:1px solid #dce2e9}.body[hidden]{display:none}.detail-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,32%);gap:16px}.spec{width:100%;border-collapse:collapse;table-layout:fixed}.spec th,.spec td{border:1px solid #c2cad4;padding:8px;text-align:left;vertical-align:top;overflow-wrap:anywhere;font-size:.93rem}.spec th{width:112px;background:#f1f4f7}.photos{display:grid;gap:10px}.photos img{width:100%;max-height:270px;object-fit:contain;background:#f3f5f7;border:1px solid #d5dce5}.placeholder{border:1px dashed #c3cbd5;background:#f3f5f8;color:#657489;padding:38px 10px;text-align:center;overflow-wrap:anywhere}.review{border-top:1px solid #dce2e9;margin-top:16px;padding-top:12px}.review h3{margin:10px 0 5px;font-size:1rem}.review p{margin:4px 0;white-space:pre-wrap;line-height:1.8}.rating{background:#e4f5e8;color:#145c2b;border-radius:4px;padding:4px 10px;display:inline-block}.pages{display:flex;justify-content:center;align-items:center;gap:15px;padding:12px}.pages button{font:inherit;padding:7px 15px;background:white;border:1px solid #b9c5d2;border-radius:5px;cursor:pointer}.pages button:disabled{opacity:.4;cursor:default}.message{color:#6b7888;padding:12px}@media(max-width:650px){.head{grid-template-columns:40px minmax(0,1fr) 72px 40px 14px;gap:6px;padding:12px 8px;font-size:.83rem}.head .status{font-size:.75rem}.detail-grid{grid-template-columns:1fr}.photos{grid-template-columns:repeat(2,minmax(0,1fr))}.spec th{width:95px}}
-</style></head><body><header><h1>配信用ゲームリスト</h1><p>ヘッダーをクリックすると作品情報・画像・評価・感想を表示します。</p></header><main><div class="tools"><input id="search" type="search" placeholder="ゲーム名・機種・ジャンルで検索" aria-label="検索"><select id="filter" aria-label="配信状況"><option value="">すべて</option><option value="未配信">未配信</option><option value="配信済">配信済み</option></select><select id="sort" aria-label="並び順"><option value="priority">優先順位順</option><option value="name">名前順</option><option value="release">発売日順</option></select></div><div class="count" id="count" role="status">読み込み中...</div><div id="entries"></div><nav class="pages" aria-label="ページ切り替え"><button id="prev" type="button">前へ</button><span id="page"></span><button id="next" type="button">次へ</button></nav></main><script>
-(()=>{'use strict';const $=id=>document.getElementById(id),perPage=25;let all=[],page=0;const openIds=new Set();const str=v=>v==null?'':String(v);function el(tag,text='',cls=''){const x=document.createElement(tag);x.textContent=str(text);if(cls)x.className=cls;return x}function isDone(g){return g.status==='配信済'||g.status==='済'}function safePath(s){return typeof s==='string'&&s.trim()&&!s.includes('..')&&!/^(?:https?:|data:|javascript:|\/\/)/i.test(s)?s:null}function details(g){const box=el('div','','body'),grid=el('div','','detail-grid'),table=el('table','','spec'),tbody=el('tbody');[['ジャンル',g.genre],['対応機種',g.platform],['開発元',g.developer],['発売元',g.publisher],['発売日',g.releaseDate],['購入価格',g.purchasePrice??g.price],['配信状況',isDone(g)?'配信済':'未配信'],['配信日',g.streamDate],['プレー時間',g.playTime],['備考',g.notes]].forEach(([k,v])=>{if(v==null||v==='')return;const tr=el('tr');tr.append(el('th',k),el('td',v));tbody.append(tr)});table.append(tbody);grid.append(table);const photos=el('div','','photos');(Array.isArray(g.images)?g.images:[]).forEach(path=>{const src=safePath(path);if(!src)return;const img=document.createElement('img');img.src=src;img.loading='lazy';img.alt=str(g.name)+'の写真';img.addEventListener('error',()=>img.replaceWith(el('div','画像を読み込めません: '+src,'placeholder')));photos.append(img)});if(!photos.children.length)photos.append(el('div','画像未登録','placeholder'));grid.append(photos);box.append(grid);const review=el('section','','review');review.append(el('h3','プレイ前の予想評価'),el('span',g.predictedRating||'未評価','rating'),el('h3','予想の感想'),el('p',g.predictedImpression||'予想の感想はまだ登録されていません。'),el('h3','プレイ後の評価'),el('span',g.rating||'未評価','rating'),el('h3','プレイ後の感想'),el('p',g.impression||'感想はまだ登録されていません。'));box.append(review);return box}
-function render(){const q=$('search').value.trim().toLocaleLowerCase('ja'),filter=$('filter').value,sort=$('sort').value;const priority=(a,b)=>(Number(a.priority)||999999)-(Number(b.priority)||999999)||a._index-b._index;const pending=all.filter(g=>!isDone(g)).sort(priority);const ranks=new Map(pending.map((g,i)=>[g._key,i+1]));let shown=all.filter(g=>(!filter||(filter==='配信済'?isDone(g):!isDone(g)))&&[g.name,g.platform,g.genre].some(v=>str(v).toLocaleLowerCase('ja').includes(q)));shown.sort((a,b)=>sort==='name'?str(a.name).localeCompare(str(b.name),'ja'):sort==='release'?str(a.releaseDate).localeCompare(str(b.releaseDate)):((isDone(a)?1:0)-(isDone(b)?1:0)||priority(a,b)));page=Math.min(page,Math.max(0,Math.ceil(shown.length/perPage)-1));$('count').textContent=`全${all.length}件 / 表示${shown.length}件（未配信${pending.length}件）`;const host=$('entries');host.replaceChildren();shown.slice(page*perPage,(page+1)*perPage).forEach(g=>{const done=isDone(g),rank=ranks.get(g._key);const entry=el('section','','entry');entry.dataset.tone=done?'done':rank===1?'first':rank===2?'second':'other';const button=el('button','','head');button.type='button';button.setAttribute('aria-expanded',String(openIds.has(g._key)));button.append(el('span',done?'済':rank,'rank'),el('span',g.name||'名称未設定','name'),el('span',g.platform||'機種未登録'),el('span',done?'済':'未','status'),el('span',openIds.has(g._key)?'▲':'▼','arrow'));const body=details(g);body.hidden=!openIds.has(g._key);button.addEventListener('click',()=>{if(openIds.has(g._key)){openIds.delete(g._key);body.hidden=true;button.setAttribute('aria-expanded','false');button.lastElementChild.textContent='▼'}else{openIds.add(g._key);body.hidden=false;button.setAttribute('aria-expanded','true');button.lastElementChild.textContent='▲'}});entry.append(button,body);host.append(entry)});if(!shown.length)host.append(el('p','該当するゲームがありません。','message'));$('page').textContent=shown.length?`${page+1} / ${Math.ceil(shown.length/perPage)}`:'0 / 0';$('prev').disabled=page===0;$('next').disabled=(page+1)*perPage>=shown.length}
-['search','filter','sort'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',()=>{page=0;render()}));$('prev').addEventListener('click',()=>{if(page>0){page--;render()}});$('next').addEventListener('click',()=>{page++;render()});fetch('./games.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).then(data=>{if(!Array.isArray(data))throw Error('JSONの先頭は配列にしてください');all=data.filter(g=>g&&typeof g==='object').map((g,i)=>({...g,_index:i,_key:i}));render()}).catch(err=>{$('count').textContent='読み込みエラー: '+err.message;$('entries').append(el('p','games.jsonを読み込めません。GitHub Pages上で開いてください。','message'))})})();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>配信用ゲームリスト</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #f7f8fa;
+  color: #20354b;
+  font-family: "Meiryo", "Yu Gothic", sans-serif;
+}
+
+header {
+  background: white;
+  border-bottom: 1px solid #d5dce5;
+  padding: 22px 24px;
+}
+
+header h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+main {
+  max-width: 1200px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+
+/* 検索・絞り込み */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.controls input,
+.controls select {
+  padding: 10px;
+  border: 1px solid #c5ced8;
+  border-radius: 6px;
+  background: white;
+  font-size: 15px;
+}
+
+.controls input {
+  flex: 1;
+  min-width: 180px;
+}
+
+#gameCount {
+  margin-bottom: 12px;
+  color: #66788a;
+}
+
+/* ゲーム全体 */
+
+.game {
+  margin-bottom: 10px;
+  border: 1px solid #cdd6df;
+  border-radius: 7px;
+  background: white;
+  overflow: hidden;
+}
+
+/* 折りたたみヘッダー */
+
+.game-header {
+  display: grid;
+  grid-template-columns:
+    65px
+    minmax(0, 1fr)
+    180px
+    80px
+    25px;
+
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 16px 18px;
+
+  border: none;
+  color: #20354b;
+  font: inherit;
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-header:focus-visible {
+  outline: 3px solid #3268c5;
+  outline-offset: -3px;
+}
+
+.game-name {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+/* ヘッダーの色 */
+
+.rank-first {
+  background: #fbe1e1;
+}
+
+.rank-second {
+  background: #e2f4e2;
+}
+
+.rank-other {
+  background: #eff1f3;
+}
+
+.rank-completed {
+  background: #fffde9;
+}
+
+/* 詳細 */
+
+.game-detail {
+  padding: 22px;
+  border-top: 1px solid #dce2e9;
+}
+
+.game-detail[hidden] {
+  display: none;
+}
+
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32%;
+  gap: 20px;
+}
+
+/* 詳細テーブル */
+
+.info-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.info-table th,
+.info-table td {
+  border: 1px solid #c0cad5;
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.info-table th {
+  width: 130px;
+  background: #f0f3f7;
+}
+
+/* ゲーム画像 */
+
+.game-images {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.game-images img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  background: #f5f6f8;
+  border: 1px solid #d2d9e2;
+}
+
+.image-error {
+  padding: 40px 12px;
+  text-align: center;
+  background: #f5f6f8;
+  color: #68798a;
+  border: 1px dashed #c3ccd6;
+  overflow-wrap: anywhere;
+}
+
+/* 評価・感想 */
+
+.review-section {
+  margin-top: 22px;
+  padding-top: 16px;
+  border-top: 1px solid #dce2e9;
+}
+
+.review-section h3 {
+  margin: 16px 0 8px;
+  font-size: 17px;
+}
+
+.review-section p {
+  margin: 0 0 12px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+
+.rating {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 5px;
+  background: #e4f5e8;
+  color: #17602e;
+}
+
+/* ページ切り替え */
+
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.pagination button {
+  padding: 8px 16px;
+  border: 1px solid #bdc8d3;
+  border-radius: 5px;
+  background: white;
+  cursor: pointer;
+}
+
+.pagination button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* スマートフォン対応 */
+
+@media (max-width: 700px) {
+  .game-header {
+    grid-template-columns:
+      35px
+      minmax(0, 1fr)
+      75px
+      35px
+      15px;
+    gap: 6px;
+    padding: 12px 8px;
+    font-size: 12px;
+  }
+
+  .detail-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .info-table th {
+    width: 100px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>配信用ゲームリスト</h1>
+</header>
+
+<main>
+
+  <div class="controls">
+
+    <input
+      type="search"
+      id="search"
+      placeholder="ゲーム名・機種・ジャンルで検索"
+      aria-label="ゲーム検索"
+    >
+
+    <select id="statusFilter" aria-label="配信状況">
+      <option value="all">すべて</option>
+      <option value="pending">未配信</option>
+      <option value="completed">配信済み</option>
+    </select>
+
+    <select id="sortOrder" aria-label="並び順">
+      <option value="priority">優先順位順</option>
+      <option value="name">ゲーム名順</option>
+      <option value="release">発売日順</option>
+    </select>
+
+  </div>
+
+  <div id="gameCount"></div>
+
+  <div id="gameList"></div>
+
+  <div class="pagination">
+    <button id="prevPage" type="button">前へ</button>
+    <span id="pageNumber"></span>
+    <button id="nextPage" type="button">次へ</button>
+  </div>
+
+</main>
+
+<script>
+"use strict";
+
+let games = [];
+let currentPage = 1;
+
+const itemsPerPage = 25;
+const openedGames = new Set();
+
+const $ = id => document.getElementById(id);
+
+function text(value) {
+  return value == null ? "" : String(value);
+}
+
+function createElement(tag, value = "", className = "") {
+  const element = document.createElement(tag);
+
+  element.textContent = text(value);
+
+  if (className) {
+    element.className = className;
+  }
+
+  return element;
+}
+
+function isCompleted(game) {
+  return game.status === "配信済" ||
+         game.status === "配信済み" ||
+         game.status === "済";
+}
+
+/* 未配信ゲームの順位を自動計算 */
+
+function calculateRanks() {
+
+  const pendingGames = games
+    .filter(game => !isCompleted(game))
+    .sort((a, b) =>
+      (Number(a.priority) || 999999) -
+      (Number(b.priority) || 999999) ||
+      a._index - b._index
+    );
+
+  const ranks = new Map();
+
+  pendingGames.forEach((game, index) => {
+    ranks.set(game._index, index + 1);
+  });
+
+  return ranks;
+}
+
+/* 詳細テーブルの行 */
+
+function addTableRow(table, label, value) {
+
+  if (value === undefined ||
+      value === null ||
+      value === "") {
+    return;
+  }
+
+  const row = document.createElement("tr");
+
+  row.appendChild(createElement("th", label));
+  row.appendChild(createElement("td", value));
+
+  table.appendChild(row);
+}
+
+/* 画像の追加 */
+
+function addGameImages(container, game) {
+
+  const images = Array.isArray(game.images)
+    ? game.images
+    : [];
+
+  if (images.length === 0) {
+    container.appendChild(
+      createElement("div", "画像未登録", "image-error")
+    );
+    return;
+  }
+
+  images.forEach(path => {
+
+    if (
+      typeof path !== "string" ||
+      !path.trim() ||
+      path.includes("..") ||
+      /^(https?:|data:|javascript:|\/\/)/i.test(path)
+    ) {
+      return;
+    }
+
+    const image = document.createElement("img");
+
+    image.src = path;
+    image.alt = text(game.name) + " の画像";
+    image.loading = "lazy";
+
+    image.onerror = () => {
+      image.replaceWith(
+        createElement(
+          "div",
+          "画像を読み込めません: " + path,
+          "image-error"
+        )
+      );
+    };
+
+    container.appendChild(image);
+  });
+
+  if (!container.children.length) {
+    container.appendChild(
+      createElement("div", "画像未登録", "image-error")
+    );
+  }
+}
+
+/* 評価・感想 */
+
+function addReviewItem(container, title, value, isRating = false) {
+
+  container.appendChild(createElement("h3", title));
+
+  if (isRating) {
+    container.appendChild(
+      createElement(
+        "span",
+        value || "未評価",
+        "rating"
+      )
+    );
+  } else {
+    container.appendChild(
+      createElement(
+        "p",
+        value || "まだ登録されていません。"
+      )
+    );
+  }
+}
+
+/* ゲーム詳細の作成 */
+
+function createGameDetail(game) {
+
+  const detail = createElement(
+    "div",
+    "",
+    "game-detail"
+  );
+
+  const layout = createElement(
+    "div",
+    "",
+    "detail-layout"
+  );
+
+  const table = createElement(
+    "table",
+    "",
+    "info-table"
+  );
+
+  const tbody = document.createElement("tbody");
+
+  addTableRow(tbody, "ジャンル", game.genre);
+  addTableRow(tbody, "対応機種", game.platform);
+  addTableRow(tbody, "開発元", game.developer);
+  addTableRow(tbody, "発売元", game.publisher);
+  addTableRow(tbody, "発売日", game.releaseDate);
+
+  addTableRow(
+    tbody,
+    "購入価格",
+    game.purchasePrice ?? game.price
+  );
+
+  addTableRow(
+    tbody,
+    "配信状況",
+    isCompleted(game) ? "配信済" : "未配信"
+  );
+
+  addTableRow(tbody, "配信日", game.streamDate);
+  addTableRow(tbody, "プレー時間", game.playTime);
+  addTableRow(tbody, "備考", game.notes);
+
+  table.appendChild(tbody);
+
+  const images = createElement(
+    "div",
+    "",
+    "game-images"
+  );
+
+  addGameImages(images, game);
+
+  layout.appendChild(table);
+  layout.appendChild(images);
+
+  detail.appendChild(layout);
+
+  /* 評価欄 */
+
+  const review = createElement(
+    "section",
+    "",
+    "review-section"
+  );
+
+  addReviewItem(
+    review,
+    "推定評価",
+    game.predictedRating,
+    true
+  );
+
+  addReviewItem(
+    review,
+    "予想",
+    game.predictedImpression
+  );
+
+  addReviewItem(
+    review,
+    "評価",
+    game.rating,
+    true
+  );
+
+  addReviewItem(
+    review,
+    "感想",
+    game.impression
+  );
+
+  detail.appendChild(review);
+
+  return detail;
+}
+
+/* ゲーム一覧の描画 */
+
+function renderGames() {
+
+  const ranks = calculateRanks();
+
+  const keyword = $("search").value
+    .trim()
+    .toLowerCase();
+
+  const filter = $("statusFilter").value;
+  const sort = $("sortOrder").value;
+
+  let filtered = games.filter(game => {
+
+    const completed = isCompleted(game);
+
+    if (filter === "pending" && completed) {
+      return false;
+    }
+
+    if (filter === "completed" && !completed) {
+      return false;
+    }
+
+    return [
+      game.name,
+      game.platform,
+      game.genre
+    ].some(value =>
+      text(value).toLowerCase().includes(keyword)
+    );
+  });
+
+  filtered.sort((a, b) => {
+
+    if (sort === "name") {
+      return text(a.name).localeCompare(
+        text(b.name),
+        "ja"
+      );
+    }
+
+    if (sort === "release") {
+      return text(a.releaseDate).localeCompare(
+        text(b.releaseDate)
+      );
+    }
+
+    if (isCompleted(a) !== isCompleted(b)) {
+      return isCompleted(a) ? 1 : -1;
+    }
+
+    return (
+      (Number(a.priority) || 999999) -
+      (Number(b.priority) || 999999) ||
+      a._index - b._index
+    );
+  });
+
+  const totalPages = Math.ceil(
+    filtered.length / itemsPerPage
+  );
+
+  currentPage = Math.min(
+    currentPage,
+    Math.max(1, totalPages)
+  );
+
+  const start = (currentPage - 1) * itemsPerPage;
+
+  const pageGames = filtered.slice(
+    start,
+    start + itemsPerPage
+  );
+
+  const list = $("gameList");
+  list.replaceChildren();
+
+  pageGames.forEach(game => {
+
+    const completed = isCompleted(game);
+
+    const rank = ranks.get(game._index);
+
+    const gameElement = createElement(
+      "section",
+      "",
+      "game"
+    );
+
+    const header = createElement(
+      "button",
+      "",
+      "game-header"
+    );
+
+    header.type = "button";
+
+    if (completed) {
+      header.classList.add("rank-completed");
+    } else if (rank === 1) {
+      header.classList.add("rank-first");
+    } else if (rank === 2) {
+      header.classList.add("rank-second");
+    } else {
+      header.classList.add("rank-other");
+    }
+
+    header.appendChild(
+      createElement(
+        "span",
+        completed ? "済" : rank
+      )
+    );
+
+    header.appendChild(
+      createElement(
+        "span",
+        game.name || "名称未登録",
+        "game-name"
+      )
+    );
+
+    header.appendChild(
+      createElement(
+        "span",
+        game.platform || "機種未登録"
+      )
+    );
+
+    header.appendChild(
+      createElement(
+        "span",
+        completed ? "済" : "未"
+      )
+    );
+
+    const arrow = createElement("span", "▼");
+
+    header.appendChild(arrow);
+
+    const detail = createGameDetail(game);
+
+    const key = game._index;
+
+    detail.hidden = !openedGames.has(key);
+
+    header.setAttribute(
+      "aria-expanded",
+      String(!detail.hidden)
+    );
+
+    arrow.textContent = detail.hidden ? "▼" : "▲";
+
+    header.addEventListener("click", () => {
+
+      detail.hidden = !detail.hidden;
+
+      if (detail.hidden) {
+        openedGames.delete(key);
+      } else {
+        openedGames.add(key);
+      }
+
+      header.setAttribute(
+        "aria-expanded",
+        String(!detail.hidden)
+      );
+
+      arrow.textContent = detail.hidden ? "▼" : "▲";
+    });
+
+    gameElement.appendChild(header);
+    gameElement.appendChild(detail);
+
+    list.appendChild(gameElement);
+  });
+
+  if (filtered.length === 0) {
+    list.appendChild(
+      createElement(
+        "p",
+        "該当するゲームがありません。"
+      )
+    );
+  }
+
+  $("gameCount").textContent =
+    `全${games.length}作品 / 表示${filtered.length}作品`;
+
+  $("pageNumber").textContent =
+    `${totalPages ? currentPage : 0} / ${totalPages}`;
+
+  $("prevPage").disabled = currentPage <= 1;
+
+  $("nextPage").disabled =
+    currentPage >= totalPages;
+}
+
+/* 検索・絞り込み */
+
+["search", "statusFilter", "sortOrder"].forEach(id => {
+
+  const eventName =
+    id === "search" ? "input" : "change";
+
+  $(id).addEventListener(eventName, () => {
+    currentPage = 1;
+    renderGames();
+  });
+});
+
+/* ページ切り替え */
+
+$("prevPage").addEventListener("click", () => {
+  if (currentPage > 1) {
+    currentPage--;
+    renderGames();
+  }
+});
+
+$("nextPage").addEventListener("click", () => {
+  currentPage++;
+  renderGames();
+});
+
+/* JSON読み込み */
+
+fetch("./games.json", { cache: "no-store" })
+  .then(response => {
+
+    if (!response.ok) {
+      throw new Error("HTTP " + response.status);
+    }
+
+    return response.json();
+  })
+  .then(data => {
+
+    if (!Array.isArray(data)) {
+      throw new Error("JSONは配列形式にしてください。");
+    }
+
+    games = data
+      .filter(game => game && typeof game === "object")
+      .map((game, index) => ({
+        ...game,
+        _index: index
+      }));
+
+    renderGames();
+  })
+  .catch(error => {
+
+    $("gameCount").textContent =
+      "ゲーム情報を読み込めませんでした。";
+
+    $("gameList").textContent =
+      "games.json の読み込みエラー: " + error.message;
+  });
+
+</script>
+</body>
+</html>
